@@ -1,0 +1,17 @@
+{
+  "name": "pak-rt-live-simulator",
+  "version": "1.0.0",
+  "description": "Simulasi 1 RT dengan Pak RT untuk Live TikTok (9:16 + Auto Chat/Like)",
+  "main": "www/index.html",
+  "scripts": {
+    "cap:add": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

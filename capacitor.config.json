@@ -1,0 +1,9 @@
+{
+  "appId": "id.pakrt.livesim",
+  "appName": "Pak RT Live Sim",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true
+  }
+}
