@@ -1,6 +1,0 @@
-{
-  "appId": "id.arenatka.app",
-  "appName": "Arena TKA",
-  "webDir": "www",
-  "server": { "androidScheme": "https" }
-}
