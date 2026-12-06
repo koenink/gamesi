@@ -2,7 +2,9 @@ const POSITIONS = {
   counterWork: new THREE.Vector3(-0.75, 0, -2.45),
   serviceDesk: new THREE.Vector3(2.05, 0, -2.55),
   loungeBench: new THREE.Vector3(8.5, 0, 1.55),
-  stopZone: new THREE.Vector3(-0.6, 0, -0.35)
+  stopZone: new THREE.Vector3(-0.6, 0, -0.35),
+  neighborLeftSpot: new THREE.Vector3(-6.6, 0, 0.35),
+  neighborRightSpot: new THREE.Vector3(7.4, 0, 0.35)
 };
 
 const CAMERA_PRESETS = {
@@ -58,7 +60,7 @@ function createTextTexture(text, bgColor, textColor, width = 512, height = 128, 
 function initScene3D(containerEl, phonesCatalog, maxStock) {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xdbeafe);
-  scene.fog = new THREE.FogExp2(0xdbeafe, 0.017);
+  scene.fog = new THREE.FogExp2(0xdbeafe, 0.015);
 
   const w = containerEl.clientWidth || window.innerWidth;
   const h = containerEl.clientHeight || window.innerHeight;
@@ -78,18 +80,20 @@ function initScene3D(containerEl, phonesCatalog, maxStock) {
 
   setupLights();
   buildMallAndKios(phonesCatalog, maxStock);
+  buildNeighborTenants();
+  buildMallPillarsAndSigns();
   buildRudi();
   setupCameraInteraction();
 }
 
 function setupLights() {
-  scene.add(new THREE.AmbientLight(0xffffff, 0.68));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
   const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
   dirLight.position.set(8, 16, 10);
   dirLight.castShadow = true;
   dirLight.shadow.mapSize.width = 1024;
   dirLight.shadow.mapSize.height = 1024;
-  const d = 16;
+  const d = 18;
   dirLight.shadow.camera.left = -d;
   dirLight.shadow.camera.right = d;
   dirLight.shadow.camera.top = d;
@@ -122,11 +126,11 @@ function buildMallAndKios(phonesCatalog, maxStock) {
   const floorTex = new THREE.CanvasTexture(tileCanvas);
   floorTex.wrapS = THREE.RepeatWrapping;
   floorTex.wrapT = THREE.RepeatWrapping;
-  floorTex.repeat.set(22, 10);
+  floorTex.repeat.set(24, 10);
   floorTex.encoding = THREE.sRGBEncoding;
 
   const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(54, 22),
+    new THREE.PlaneGeometry(58, 22),
     new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.32, metalness: 0.08 })
   );
   floor.rotation.x = -Math.PI / 2;
@@ -134,7 +138,7 @@ function buildMallAndKios(phonesCatalog, maxStock) {
   scene.add(floor);
 
   const runner = new THREE.Mesh(
-    new THREE.PlaneGeometry(54, 4.6),
+    new THREE.PlaneGeometry(58, 4.6),
     new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 })
   );
   runner.rotation.x = -Math.PI / 2;
@@ -143,7 +147,7 @@ function buildMallAndKios(phonesCatalog, maxStock) {
   scene.add(runner);
 
   const backWall = new THREE.Mesh(
-    new THREE.BoxGeometry(54, 6.5, 0.5),
+    new THREE.BoxGeometry(58, 6.5, 0.5),
     new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 })
   );
   backWall.position.set(0, 3.25, -5.2);
@@ -152,13 +156,13 @@ function buildMallAndKios(phonesCatalog, maxStock) {
 
   const railBaseMat = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.4, roughness: 0.3 });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.35, roughness: 0.15 });
-  const rBot = new THREE.Mesh(new THREE.BoxGeometry(54, 0.25, 0.25), railBaseMat);
+  const rBot = new THREE.Mesh(new THREE.BoxGeometry(58, 0.25, 0.25), railBaseMat);
   rBot.position.set(0, 0.125, 6.2);
   scene.add(rBot);
-  const rGl = new THREE.Mesh(new THREE.BoxGeometry(54, 0.95, 0.08), glassMat);
+  const rGl = new THREE.Mesh(new THREE.BoxGeometry(58, 0.95, 0.08), glassMat);
   rGl.position.set(0, 0.72, 6.2);
   scene.add(rGl);
-  const rTop = new THREE.Mesh(new THREE.BoxGeometry(54, 0.1, 0.22), railBaseMat);
+  const rTop = new THREE.Mesh(new THREE.BoxGeometry(58, 0.1, 0.22), railBaseMat);
   rTop.position.set(0, 1.22, 6.2);
   scene.add(rTop);
 
@@ -335,6 +339,101 @@ function buildMallAndKios(phonesCatalog, maxStock) {
     pg.add(fol);
     scene.add(pg);
   });
+}
+
+function buildNeighborTenants() {
+  // Kios Tetangga Kiri: KOPI SENJA
+  const leftGroup = new THREE.Group();
+  leftGroup.position.set(-7.6, 0, -3.1);
+
+  const leftFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(6.4, 0.05, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 })
+  );
+  leftFloor.position.y = 0.025;
+  leftFloor.receiveShadow = true;
+  leftGroup.add(leftFloor);
+
+  const leftCounter = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 0.95, 0.85),
+    new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 })
+  );
+  leftCounter.position.set(0, 0.475, 1.35);
+  leftCounter.castShadow = true;
+  leftGroup.add(leftCounter);
+
+  const leftFascia = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 0.78, 3.7),
+    new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.5 })
+  );
+  leftFascia.position.set(0, 3.65, 0);
+  leftFascia.castShadow = true;
+  leftGroup.add(leftFascia);
+
+  const leftSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 0.58),
+    new THREE.MeshBasicMaterial({ map: createTextTexture('KOPI SENJA • ES KOPI', '#b45309', '#fef3c7', 512, 128, 36) })
+  );
+  leftSign.position.set(0, 3.65, 1.86);
+  leftGroup.add(leftSign);
+
+  scene.add(leftGroup);
+
+  // Kios Tetangga Kanan: GAYA & TAS
+  const rightGroup = new THREE.Group();
+  rightGroup.position.set(7.8, 0, -3.1);
+
+  const rightFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(6.4, 0.05, 3.6),
+    new THREE.MeshStandardMaterial({ color: 0x831843, roughness: 0.55 })
+  );
+  rightFloor.position.y = 0.025;
+  rightFloor.receiveShadow = true;
+  rightGroup.add(rightFloor);
+
+  const rightRack = new THREE.Mesh(
+    new THREE.BoxGeometry(3.4, 1.65, 0.65),
+    new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.4 })
+  );
+  rightRack.position.set(0, 0.825, 1.45);
+  rightRack.castShadow = true;
+  rightGroup.add(rightRack);
+
+  const rightFascia = new THREE.Mesh(
+    new THREE.BoxGeometry(6.5, 0.78, 3.7),
+    new THREE.MeshStandardMaterial({ color: 0x500724, roughness: 0.5 })
+  );
+  rightFascia.position.set(0, 3.65, 0);
+  rightFascia.castShadow = true;
+  rightGroup.add(rightFascia);
+
+  const rightSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 0.58),
+    new THREE.MeshBasicMaterial({ map: createTextTexture('GAYA & TAS • FASHION', '#be185d', '#ffffff', 512, 128, 36) })
+  );
+  rightSign.position.set(0, 3.65, 1.86);
+  rightGroup.add(rightSign);
+
+  scene.add(rightGroup);
+}
+
+function buildMallPillarsAndSigns() {
+  const pillarMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45, metalness: 0.1 });
+  [-11.4, -3.9, 4.3, 11.8].forEach((px) => {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.2, 0.55), pillarMat);
+    pillar.position.set(px, 2.6, -4.85);
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
+    scene.add(pillar);
+  });
+
+  // Papan petunjuk arah zona koridor mal
+  const dirBoard = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.42, 0.1),
+    new THREE.MeshBasicMaterial({ map: createTextTexture('← KOPI   |   GADGET & SERVIS   |   FASHION →', '#1e293b', '#f8fafc', 640, 112, 26) })
+  );
+  dirBoard.position.set(0.2, 2.55, -1.05);
+  scene.add(dirBoard);
 }
 
 function rebuildDisplayAndShelf(phonesCatalog, maxStock) {
