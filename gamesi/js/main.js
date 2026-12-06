@@ -57,12 +57,17 @@ function animate(now) {
   // Saat tab hidden, lewati semua update berat.
   if (tabHidden) return;
 
+  // FITUR: kecepatan waktu (Lambat/Normal/Cepat). timeScale mengalikan delta untuk
+  // clock mal, timer promo, gerak visitor & Rudi. Kamera & FPS tetap real-time.
+  // Saat pause transaksi world dibekukan, jadi timeScale tak berdampak.
   const paused = isGamePausedForTransaction();
+  const ts = gameState.timeScale || 1;
+  const sDelta = delta * ts;
 
   if (!paused) {
-    clockAcc += delta;
+    clockAcc += sDelta;
     if (clockAcc >= 1) {
-      gameState.mallMinutes += 2;
+      gameState.mallMinutes += Math.round(2 * ts);
       if (gameState.mallMinutes >= 22 * 60) gameState.mallMinutes = 10 * 60;
       const hh = String(Math.floor(gameState.mallMinutes / 60)).padStart(2, '0');
       const mm = String(gameState.mallMinutes % 60).padStart(2, '0');
@@ -71,16 +76,16 @@ function animate(now) {
     }
 
     if (gameState.promoTimer > 0) {
-      gameState.promoTimer = Math.max(0, gameState.promoTimer - delta);
+      gameState.promoTimer = Math.max(0, gameState.promoTimer - sDelta);
     }
   }
 
   for (let i = visitors.length - 1; i >= 0; i--) {
-    visitors[i].update(delta, visitors);
+    visitors[i].update(sDelta, visitors);
     if (visitors[i].removeMe) visitors.splice(i, 1);
   }
 
-  updateRudi(delta);
+  updateRudi(sDelta);
   renderScene3D(delta);
 }
 
@@ -92,6 +97,7 @@ window.onload = async function () {
   bindEvents();
   setTenantStatus(gameState.status);
   syncHUD();
+  syncTimeSpeedUI();
 
   // Buka context audio setelah interaksi pertama (autoplay policy browser).
   const unlockAudio = () => {

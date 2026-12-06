@@ -621,6 +621,13 @@ function setServicePhoneVisible(vis) {
 function setCameraPreset(key) {
   const p = CAMERA_PRESETS[key];
   if (!p) return;
+  // Saat pause transaksi, kamera sedang di-zoom ke titik hand-off. Kalau streamer
+  // memilih preset manual di tengah pause, anggap override — bersihkan state
+  // tersimpan agar release tidak menimpa pilihan streamer.
+  if (isGamePausedForTransaction()) {
+    cameraRig._txSavedPos = null;
+    cameraRig._txSavedTarget = null;
+  }
   cameraRig.desiredPos.copy(p.pos);
   cameraRig.desiredTarget.copy(p.target);
   cameraRig.yawOffset = 0;
@@ -630,6 +637,34 @@ function setCameraPreset(key) {
       ? 'cam-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0'
       : 'cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0';
   });
+}
+
+// FITUR: zoom kamera ke titik hand-off (tangan/HP) saat pause transaksi, supaya
+// saat game pause terasa fokus ke aksi jual/servis — bukan "dunia beku". Kamera
+// di-zoom ke posisi visitor (titik hand-off) dengan sudut 3/4 dekat & rendah.
+function focusCameraOnTransaction() {
+  if (!cameraRig._txSavedPos) {
+    cameraRig._txSavedPos = cameraRig.desiredPos.clone();
+    cameraRig._txSavedTarget = cameraRig.desiredTarget.clone();
+  }
+  let fx = POSITIONS.stopZone.x, fz = POSITIONS.stopZone.z;
+  const v = (activeTradeIn && activeTradeIn.visitor) || (activeServiceTx && activeServiceTx.visitor);
+  if (v && v.mesh) { fx = v.mesh.position.x; fz = v.mesh.position.z; }
+  cameraRig.desiredPos.set(fx + 1.7, 2.0, fz + 3.3);
+  cameraRig.desiredTarget.set(fx, 1.05, fz);
+  cameraRig.yawOffset = 0;
+  cameraRig.pitchOffset = 0;
+}
+
+// Kembalikan kamera ke preset sebelum pause (dipanggil saat transaksi selesai).
+// Kamera lerp menghaluskan transisi — tidak ada cut mendadak.
+function releaseCameraFromTransaction() {
+  if (cameraRig._txSavedPos) {
+    cameraRig.desiredPos.copy(cameraRig._txSavedPos);
+    cameraRig.desiredTarget.copy(cameraRig._txSavedTarget);
+    cameraRig._txSavedPos = null;
+    cameraRig._txSavedTarget = null;
+  }
 }
 
 function setupCameraInteraction() {

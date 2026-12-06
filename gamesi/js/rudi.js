@@ -13,23 +13,21 @@ function updateRudi(delta) {
   if (!rudiGroup) return;
 
   const paused = isGamePausedForTransaction();
-  const frontBusy = hasFrontCustomerActivity();
-  const shouldWorkService = (
-    gameState.status === 'BUKA' &&
-    !frontBusy &&
-    gameState.serviceQueue.some((j) => j.progress < 1)
-  );
 
+  // FITUR: Rudi tidak lagi auto-jalan ke meja servis. Saat BUKA ia jaga etalase,
+  // saat ISTIRAHAT ia ke bangku. Pengerjaan servis sekarang manual lewat tombol
+  // "Meja Servis" (completeOneServiceJob).
   let target = POSITIONS.counterWork;
   let activityText = paused ? 'Sedang Transaksi (Pause)' : 'Jaga Etalase HP';
 
   if (gameState.status === 'ISTIRAHAT' && !paused) {
     target = POSITIONS.loungeBench;
     activityText = 'Istirahat di Bangku';
-  } else if (shouldWorkService) {
-    target = POSITIONS.serviceDesk;
-    const curJob = gameState.serviceQueue.find((j) => j.progress < 1);
-    activityText = `Servis: ${curJob.phone} (${Math.round(curJob.progress * 100)}%)`;
+  } else if (!paused && gameState.status === 'BUKA') {
+    const pending = gameState.serviceQueue.filter((j) => j.progress < 1).length;
+    if (pending > 0) {
+      activityText = `Jaga Etalase • ${pending} servis menunggu (tekan Kamera Servis)`;
+    }
   }
 
   document.getElementById('hud-rudi-activity').textContent = activityText;
@@ -61,42 +59,10 @@ function updateRudi(delta) {
       if (gameState.energy < gameState.maxEnergy) {
         gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + delta * 8);
       }
-    } else if (!paused && shouldWorkService) {
-      rudiGroup.position.y = 0;
-      rightArm.rotation.x = -0.95 + Math.sin(performance.now() * 0.015) * 0.3;
-      setServicePhoneVisible(true);
-
-      const job = gameState.serviceQueue.find((j) => j.progress < 1);
-      if (job) {
-        job.progress = Math.min(1, job.progress + delta * 0.16);
-        if (job.progress >= 1) {
-          gameState.energy = Math.max(0, gameState.energy - 3);
-          if (job.isInternalUsedPhone) {
-            const idx = gameState.serviceQueue.indexOf(job);
-            if (idx !== -1) gameState.serviceQueue.splice(idx, 1);
-            gameState.totalExpense += job.partCost;
-            gameState.usedPhones.push({
-              id: `used-${Date.now()}`,
-              name: job.phone,
-              buyPrice: job.buyPrice + job.partCost,
-              sellPrice: job.resellPrice,
-              condition: 'Refurbished Normal 96%'
-            });
-            playTone(760, 0.16, 'sine', 0.06);
-            spawnFloatingPopup('Servis Bekas Beres!', new THREE.Vector3(2.05, 2.2, -2.1), '#a855f7');
-            addLiveFeedMessage('Rudi_Servis', `🛠️ ${job.phone} selesai diperbaiki & masuk Etalase Bekas!`, 'sale');
-          } else {
-            playTone(760, 0.16, 'sine', 0.06);
-            spawnFloatingPopup('Siap Diambil!', new THREE.Vector3(2.05, 2.2, -2.1), '#06b6d4');
-            addLiveFeedMessage('Rudi_Servis', `✅ Servis ${job.phone} (${job.desc}) selesai & siap diambil ${job.customer}!`, 'sale');
-          }
-          saveGame();
-          syncHUD();
-        }
-      }
     } else {
       rudiGroup.position.y = 0;
       setServicePhoneVisible(gameState.serviceQueue.length > 0);
+      // Animasi tangan kerja singkat setelah completeOneServiceJob dipanggil.
       if (!paused && workAnimTimer > 0) {
         workAnimTimer -= delta;
         rightArm.rotation.x = -0.9 + Math.sin(workAnimTimer * 18) * 0.35;
@@ -105,6 +71,72 @@ function updateRudi(delta) {
       }
     }
   }
+}
+
+// FITUR: kerjakan 1 job servis secara manual (dipanggil saat tekan tombol
+// "Meja Servis"). Tidak ada auto-jalan ke meja servis — streamer yang memutuskan
+// kapan memproses antrean. 5 antrean → tekan 5×. Return true jika ada job dikerjakan.
+function completeOneServiceJob() {
+  const job = gameState.serviceQueue.find((j) => j.progress < 1);
+  if (!job) return false;
+  job.progress = 1;
+  gameState.energy = Math.max(0, gameState.energy - 3);
+
+  // Pindahkan Rudi ke meja servis & mainkan animasi kerja singkat (workAnimTimer).
+  if (rudiGroup) {
+    rudiGroup.position.set(POSITIONS.serviceDesk.x, 0, POSITIONS.serviceDesk.z + 0.6);
+    rudiGroup.rotation.y = Math.PI; // hadap meja servis
+  }
+  workAnimTimer = 0.7;
+  setServicePhoneVisible(true);
+
+  const popPos = new THREE.Vector3(2.05, 2.2, -2.1);
+  if (job.isInternalUsedPhone) {
+    const idx = gameState.serviceQueue.indexOf(job);
+    if (idx !== -1) gameState.serviceQueue.splice(idx, 1);
+    gameState.totalExpense += job.partCost;
+    gameState.usedPhones.push({
+      id: `used-${Date.now()}`,
+      name: job.phone,
+      buyPrice: job.buyPrice + job.partCost,
+      sellPrice: job.resellPrice,
+      condition: 'Refurbished Normal 96%'
+    });
+    playTone(760, 0.16, 'sine', 0.06);
+    spawnFloatingPopup('Servis Bekas Beres!', popPos, '#a855f7');
+    addLiveFeedMessage('Rudi_Servis', `🛠️ ${job.phone} selesai diperbaiki & masuk Etalase Bekas!`, 'sale');
+  } else {
+    playTone(760, 0.16, 'sine', 0.06);
+    spawnFloatingPopup('Siap Diambil!', popPos, '#06b6d4');
+    addLiveFeedMessage('Rudi_Servis', `✅ Servis ${job.phone} (${job.desc}) selesai & siap diambil ${job.customer}!`, 'sale');
+  }
+  checkStoryProgression();
+  saveGame();
+  syncHUD();
+  return true;
+}
+
+// FITUR: kecepatan waktu (Lambat/Normal/Cepat). Dipanggil dari tombol speed-btn.
+function setTimeSpeed(key) {
+  const v = TIME_SPEEDS[key];
+  if (v === undefined) return;
+  gameState.timeScale = v;
+  saveGame();
+  syncTimeSpeedUI();
+  const label = key === 'slow' ? 'Lambat (0.5×)' : key === 'fast' ? 'Cepat (2×)' : 'Normal (1×)';
+  showToast(`⏱️ Kecepatan waktu: ${label}`);
+}
+
+// Sinkronkan tombol speed-btn agar aktif sesuai gameState.timeScale (dipanggil
+// juga saat load, supaya reload mempertahankan tampilan tombol yang aktif).
+function syncTimeSpeedUI() {
+  const cur = gameState.timeScale || 1;
+  const key = cur === 0.5 ? 'slow' : cur === 2 ? 'fast' : 'normal';
+  document.querySelectorAll('.speed-btn').forEach((btn) => {
+    btn.className = btn.dataset.speed === key
+      ? 'speed-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0'
+      : 'speed-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0';
+  });
 }
 
 function setTenantStatus(st, msg = '') {

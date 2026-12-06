@@ -49,6 +49,20 @@ Tujuan: kurangi panas & baterai saat live 2–3 jam di tablet.
 - **FPS meter** (tombol 📊 di HUD) untuk cek performa langsung di tablet tanpa
   sambungkan ke laptop. Hijau ≥50, kuning ≥30, merah <30.
 
+## Fitur gameplay
+- **Kamera zoom ke tangan/HP saat transaksi pause.** Saat ada pelanggan jual HP
+  bekas atau transaksi servis (titip/ambil), kamera otomatis smooth-zoom ke titik
+  hand-off visitor — jadi saat game pause terasa fokus ke aksi, bukan "dunia beku".
+  Saat transaksi selesai, kamera kembali ke preset sebelumnya.
+- **Kecepatan waktu (Lambat / Normal / Cepat).** Tombol di HUD atas. Lambat 0.5×,
+  Normal 1×, Cepat 2× — mengatur clock mal, timer promo, gerak visitor & Rudi.
+  Kamera & FPS tetap real-time. Saat pause transaksi world dibekukan, jadi kecepatan
+  waktu tak berdampak. Pilihan tersimpan di localStorage.
+- **Servis manual via tombol "Meja Servis ▶".** Rudi tidak lagi auto-jalan ke meja
+  servis. Setiap tekan tombol Meja Servis = kerjakan 1 job antrean servis (kamera
+  sekalian zoom ke meja servis, Rudi mainkan animasi kerja). 5 antrean = tekan 5×.
+  Kalau tidak ada antrean, muncul toast "Tidak ada antrean".
+
 ## Rebuild Tailwind (jika mengubah class di HTML/JS)
 Tidak bisa di tablet — gunakan laptop/PC dengan Node.js:
 ```

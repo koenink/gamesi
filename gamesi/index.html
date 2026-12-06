@@ -124,8 +124,18 @@
           </span>
           <button data-cam="corridor" class="cam-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">3/4 Koridor</button>
           <button data-cam="counter" class="cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">Etalase HP</button>
-          <button data-cam="service" class="cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">Meja Servis</button>
+          <button data-cam="service" class="cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0" title="Lihat Meja Servis & kerjakan 1 antrean servis (tekan berulang untuk menguras antrean)">Meja Servis ▶</button>
           <button data-cam="lounge" class="cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">Bangku Santai</button>
+        </div>
+
+        <!-- Kecepatan Waktu (Lambat / Normal / Cepat) -->
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-800 bg-white/85 backdrop-blur px-2 py-1 rounded-xl shadow-sm shrink-0">
+            Waktu:
+          </span>
+          <button data-speed="slow" class="speed-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">⏪ Lambat</button>
+          <button data-speed="normal" class="speed-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">▶ Normal</button>
+          <button data-speed="fast" class="speed-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0">⏩ Cepat</button>
         </div>
       </header>
 

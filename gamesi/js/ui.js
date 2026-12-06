@@ -202,7 +202,20 @@ function bindEvents() {
   });
 
   document.querySelectorAll('.cam-btn').forEach((btn) => {
-    btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.cam;
+      setCameraPreset(key);
+      // FITUR: tombol "Meja Servis" juga memproses 1 job antrean servis secara
+      // manual (Rudi tidak lagi auto-jalan ke meja servis). Tekan berulang untuk
+      // menguras antrean — 5 antrean = tekan 5×.
+      if (key === 'service' && !isGamePausedForTransaction()) {
+        if (gameState.serviceQueue.some((j) => j.progress < 1)) {
+          completeOneServiceJob();
+        } else {
+          showToast('📭 Tidak ada antrean servis. Terima titipan servis dari pelanggan dulu.');
+        }
+      }
+    });
   });
 
   document.getElementById('btn-toggle-frame').addEventListener('click', () => {
@@ -222,6 +235,11 @@ function bindEvents() {
   // langsung di tablet). toggleFPS didefinisikan di main.js.
   const fpsBtn = document.getElementById('btn-toggle-fps');
   if (fpsBtn) fpsBtn.addEventListener('click', toggleFPS);
+
+  // FITUR: kecepatan waktu (Lambat/Normal/Cepat). setTimeSpeed di rudi.js.
+  document.querySelectorAll('.speed-btn').forEach((btn) => {
+    btn.addEventListener('click', () => setTimeSpeed(btn.dataset.speed));
+  });
 
   window.addEventListener('resize', () => resizeScene3D(containerEl));
 }

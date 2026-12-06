@@ -58,7 +58,8 @@ const gameState = {
   mallMinutes: 10 * 60,
   promoTimer: 0,
   chapterUnlocked: 1,
-  isPortraitPreview: false
+  isPortraitPreview: false,
+  timeScale: 1
 };
 
 let activeTradeIn = null;
@@ -75,6 +76,11 @@ const CUSTOMERS = [
 // visitor adalah O(n²), jadi n=24 → 576 cek/frame (masih ringan). Tanpa cap,
 // tap penonton TikTok bisa melonjakkan visitor dan menyebabkan lag mendadak.
 const MAX_VISITORS = 24;
+
+// FITUR: kecepatan waktu (Lambat/Normal/Cepat). timeScale mengalikan delta untuk
+// clock mal, timer promo, gerak visitor, dan gerak Rudi. Kamera & FPS tetap
+// real-time. Saat pause transaksi, world dibekukan jadi timeScale tak berdampak.
+const TIME_SPEEDS = { slow: 0.5, normal: 1, fast: 2 };
 
 function isGamePausedForTransaction() {
   return Boolean(activeTradeIn || activeServiceTx);
@@ -121,7 +127,8 @@ function saveGame() {
       serviceQueue: gameState.serviceQueue,
       serviceDone: gameState.serviceDone,
       energy: gameState.energy,
-      chapterUnlocked: gameState.chapterUnlocked
+      chapterUnlocked: gameState.chapterUnlocked,
+      timeScale: gameState.timeScale
     }));
   } catch (_) {}
 }

@@ -33,6 +33,7 @@ function startLiveTradeInVote(visitor) {
   playTone(620, 0.16, 'triangle', 0.07);
   addLiveFeedMessage('Rudi_LIVE', `⏸ ${sellerName} mau jual ${phone.name} (${formatShortRp(offerPrice)}). Game pause — vote !terima / !tolak!`, 'gift');
   syncHUD();
+  focusCameraOnTransaction();
 }
 
 function castTradeInVote(choice, voterName = null) {
@@ -118,6 +119,7 @@ function finalizeTradeInDecision(forceDecision = null) {
 
   activeTradeIn = null;
   document.getElementById('tradein-panel').classList.add('hidden');
+  releaseCameraFromTransaction();
   saveGame();
   syncHUD();
 }
@@ -169,6 +171,7 @@ function startServiceTransactionPause(visitor) {
   document.getElementById('service-tx-panel').classList.remove('hidden');
   playTone(580, 0.14, 'triangle', 0.06);
   syncHUD();
+  focusCameraOnTransaction();
 }
 
 function confirmServiceTransaction(accept) {
@@ -213,6 +216,7 @@ function confirmServiceTransaction(accept) {
 
   activeServiceTx = null;
   document.getElementById('service-tx-panel').classList.add('hidden');
+  releaseCameraFromTransaction();
   checkStoryProgression();
   saveGame();
   syncHUD();
