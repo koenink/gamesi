@@ -23,6 +23,7 @@ function syncHUD() {
   const ePct = Math.round(gameState.energy);
   document.getElementById('hud-energy-num').textContent = `${ePct}%`;
   document.getElementById('hud-energy-bar').style.width = `${ePct}%`;
+  renderInventoryPanel();
 
   const chEl = document.getElementById('hud-chapter');
   const narEl = document.getElementById('story-narrative');
@@ -127,16 +128,49 @@ function addLiveFeedMessage(user, text, type = 'chat') {
   while (feed.children.length > 4) feed.removeChild(feed.firstChild);
 }
 
+// FITUR: panel inventaris di drawer — tampilkan stok etalase, sparepart, HP
+// bekas, dan status kurir. Badge "Habis"/"Hampir Habis" untuk stok menipis.
+// Dipanggil dari syncHUD supaya selalu sync.
+function renderInventoryPanel() {
+  const el = document.getElementById('inventory-panel');
+  if (!el) return;
+  const stock = gameState.stock, max = gameState.maxStock;
+  const sp = gameState.spareparts, used = gameState.usedPhones.length;
+  const stockPct = Math.round((stock / max) * 100);
+  const stockBadge = stock === 0 ? 'Habis' : stock <= 4 ? 'Hampir Habis' : '';
+  const spBadge = sp === 0 ? 'Habis' : sp <= 2 ? 'Hampir Habis' : '';
+  const badgeCls = (b) => b ? ` <span class="ml-1 px-1 rounded text-[9px] font-bold ${b === 'Habis' ? 'bg-rose-500/30 text-rose-300' : 'bg-amber-500/30 text-amber-200'}">${b}</span>` : '';
+  const row = (label, val, pct, badge, barColor) => `
+    <div class="bg-slate-800/60 rounded-lg px-2 py-1.5">
+      <div class="flex items-center justify-between text-[10px]">
+        <span class="text-slate-300 font-semibold">${label}</span>
+        <span class="text-white font-bold">${val}${badgeCls(badge)}</span>
+      </div>
+      ${pct !== null ? `<div class="w-full h-1 bg-slate-700 rounded-full mt-1 overflow-hidden"><div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div></div>` : ''}
+    </div>`;
+  const pd = gameState.pendingDelivery;
+  el.innerHTML =
+    row('Etalase HP & Aksesoris', `${stock}/${max}`, stockPct, stockBadge, stockBadge ? 'bg-amber-400' : 'bg-indigo-400') +
+    row('Sparepart Servis', sp, null, spBadge, spBadge ? 'bg-amber-400' : 'bg-cyan-400') +
+    row('HP Bekas (etalase)', `${used}`, null, '', 'bg-purple-400') +
+    (pd ? `<div class="bg-emerald-500/15 border border-emerald-400/30 rounded-lg px-2 py-1.5 text-[10px] text-emerald-200 font-semibold">🛵 Kurir dalam perjalanan: +${pd.hpQty || 0} HP, +${pd.accQty || 0} Aks, +${pd.partsQty || 0} Sparepart</div>` : '');
+}
+
 function bindEvents() {
   document.getElementById('btn-toggle-open').addEventListener('click', () => {
     setTenantStatus(gameState.status === 'BUKA' ? 'TUTUP' : 'BUKA',
       gameState.status === 'BUKA' ? '🔒 Rudi Cell ditutup sementara.' : '🟢 Rudi Cell dibuka!');
   });
 
-  document.getElementById('btn-quick-restock').addEventListener('click', () => restockItem('acc', false));
-  document.getElementById('btn-buy-acc').addEventListener('click', () => restockItem('acc', false));
-  document.getElementById('btn-buy-hp').addEventListener('click', () => restockItem('hp', false));
-  document.getElementById('btn-buy-parts').addEventListener('click', () => restockItem('parts', false));
+  // FITUR: kulakan sekarang via aplikasi belanja (buka HP → pilih → bayar → kurir).
+  const qRestock = document.getElementById('btn-quick-restock');
+  if (qRestock) qRestock.addEventListener('click', () => openShopApp());
+  const openShop = document.getElementById('btn-open-shop');
+  if (openShop) openShop.addEventListener('click', () => openShopApp());
+  document.getElementById('btn-shop-close').addEventListener('click', () => {
+    document.getElementById('shop-app-modal').classList.add('hidden');
+  });
+  document.getElementById('btn-shop-checkout').addEventListener('click', () => checkoutShop());
 
   document.getElementById('btn-rest').addEventListener('click', () => {
     setTenantStatus(gameState.status === 'ISTIRAHAT' ? 'BUKA' : 'ISTIRAHAT',

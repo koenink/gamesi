@@ -62,6 +62,18 @@ Tujuan: kurangi panas & baterai saat live 2–3 jam di tablet.
   servis. Setiap tekan tombol Meja Servis = kerjakan 1 job antrean servis (kamera
   sekalian zoom ke meja servis, Rudi mainkan animasi kerja). 5 antrean = tekan 5×.
   Kalau tidak ada antrean, muncul toast "Tidak ada antrean".
+- **Kulakan via aplikasi belanja + kurir.** Kulakan bukan lagi sekadar tombol
+  instan. Tekan "🛒 Kulakan" (di drawer Stok & LIVE atau footer) → buka aplikasi
+  belanja di HP (modal TokoCell Grosir) → pilih HP/aksesori/sparepart, tambah ke
+  keranjang, lihat total → **Bayar** (saldo kas dipotong). Lalu **kurir berangkat**
+  (visitor bawa kotak coklat) berjalan ke etalase, sampai → inventaris bertambah
+  sesuai pesanan + popup "📦 +X HP +Y Aks +Z Part". Kalau etalase penuh, tombol
+  HP/Aksesoris disabled. Pesanan tersimpan: kalau halaman di-refresh saat kurir
+  masih jalan, kurir di-spawn ulang otomatis dan kiriman tetap sampai.
+- **Panel Inventaris** di drawer menampilkan stok real-time: Etalase HP & Aksesoris
+  (X/16), Sparepart Servis, HP Bekas, plus badge **"Hampir Habis"** (amber) / **"Habis"**
+  (rose) untuk stok menipis, dan status **"🛵 Kurir dalam perjalanan"** saat ada
+  pesanan dalam transit. Bisa jadi reminder kapan harus kulakan lagi.
 
 ## Rebuild Tailwind (jika mengubah class di HTML/JS)
 Tidak bisa di tablet — gunakan laptop/PC dengan Node.js:

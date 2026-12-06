@@ -222,6 +222,37 @@ function confirmServiceTransaction(accept) {
   syncHUD();
 }
 
+// FITUR: kurir tiba di etalase → serahkan kiriman pesanan kulakan. Inventaris
+// (etalase HP/Aks & sparepart) bertambah sesuai pesanan yang dibayar di aplikasi.
+// Dipanggil dari Visitor.update saat purpose COURIER selesai INTERACTING.
+function receiveDelivery(courier) {
+  const d = gameState.pendingDelivery;
+  if (!d) {
+    addLiveFeedMessage('Kurir', '🛵 Kiriman kosong / sudah diterima.', 'chat');
+    return;
+  }
+  const wantUnits = (d.hpQty || 0) + (d.accQty || 0);
+  const room = Math.max(0, gameState.maxStock - gameState.stock);
+  const addUnits = Math.min(wantUnits, room);
+  gameState.stock += addUnits;
+  gameState.spareparts += (d.partsQty || 0);
+  const overflow = wantUnits - addUnits;
+
+  playTone(720, 0.18, 'sine', 0.07);
+  spawnFloatingPopup(
+    `📦 +${d.hpQty || 0}HP +${d.accQty || 0}Aks +${d.partsQty || 0}Part`,
+    new THREE.Vector3(-0.75, 2.4, -2.2),
+    '#10b981'
+  );
+  addLiveFeedMessage('Kurir', `🛵 Kiriman diterima: +${d.hpQty || 0} HP, +${d.accQty || 0} Aksesoris, +${d.partsQty || 0} Sparepart. Etalase terisi!`, 'sale');
+  if (overflow > 0) {
+    showToast(`📦 ${overflow} unit tidak muat (etalase penuh) — terbuang.`);
+  }
+  gameState.pendingDelivery = null;
+  saveGame();
+  syncHUD();
+}
+
 function resolveCustomerTransaction(visitor) {
   if (gameState.status !== 'BUKA') return;
   const name = visitor.isVip ? '👑 Sultan VIP' : CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];

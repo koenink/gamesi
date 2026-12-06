@@ -179,6 +179,134 @@ function restockItem(type, isFree = false) {
   syncHUD();
 }
 
+// ===== APLIKASI BELANJA KULAKAN (mini-game) =====
+// Alur: tombol 🛒 Kulakan → buka aplikasi di HP → pilih produk → bayar →
+// kurir berangkat (spawnCourier) → sampai etalase → receiveDelivery → stok naik.
+// Etalase HP & aksesoris share gameState.stock (model jualan existing), jadi
+// beli HP maupun aksesoris sama-sama mengisi etalase (cap maxStock).
+let shopCart = { hp: {}, acc: {}, parts: 0 };
+
+function openShopApp() {
+  if (gameState.pendingDelivery) {
+    showToast('🛵 Kurir masih dalam perjalanan. Tunggu kiriman dulu!');
+    return;
+  }
+  shopCart = { hp: {}, acc: {}, parts: 0 };
+  renderShopApp();
+  document.getElementById('shop-app-modal').classList.remove('hidden');
+  playTone(620, 0.12, 'triangle', 0.05);
+}
+
+function shopProductCard(type, idx, name, price, icon, color, disabled, sublabel) {
+  const disAttr = disabled ? 'disabled' : '';
+  const disClass = disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-emerald-500';
+  const bg = '#' + String(color || '0x888888').replace(/^0x/, '');
+  return `<div class="flex items-center gap-2 bg-slate-800/70 rounded-xl p-2">
+    <div class="w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0" style="background:${bg}22">${icon}</div>
+    <div class="flex-1 min-w-0">
+      <div class="text-[11px] font-bold text-white truncate">${name}</div>
+      <div class="text-[10px] text-slate-400 truncate">${sublabel}</div>
+    </div>
+    <div class="text-right shrink-0">
+      <div class="text-[11px] font-bold text-emerald-300">${formatRupiah(price)}</div>
+      <button class="shop-add-btn mt-0.5 bg-emerald-600 ${disClass} text-white text-[10px] font-bold px-2 py-0.5 rounded-lg transition" data-type="${type}" data-idx="${idx}" data-price="${price}" ${disAttr}>+ Tambah</button>
+    </div>
+  </div>`;
+}
+
+function renderShopApp() {
+  document.getElementById('shop-balance').textContent = formatRupiah(gameState.balance);
+  const etalaseFull = gameState.stock >= gameState.maxStock;
+  const parts = [];
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 px-1 pt-1">HP Baru → Etalase</div>');
+  catalogData.phones.forEach((p, i) => {
+    parts.push(shopProductCard('hp', i, p.name, p.newCost, '📱', p.color, etalaseFull, '+1 unit etalase'));
+  });
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 px-1 pt-2">Aksesoris → Etalase</div>');
+  catalogData.accessories.forEach((a, i) => {
+    parts.push(shopProductCard('acc', i, a.name, a.cost, '🔌', '0xf59e0b', etalaseFull, '+1 unit etalase'));
+  });
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 px-1 pt-2">Sparepart Servis</div>');
+  parts.push(shopProductCard('parts', 0, 'Paket Sparepart Servis', 40000, '🛠️', '0x06b6d4', false, '+1 sparepart meja servis'));
+  const list = document.getElementById('shop-product-list');
+  list.innerHTML = parts.join('');
+  list.querySelectorAll('.shop-add-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addToCart(btn.dataset.type, parseInt(btn.dataset.idx, 10), parseInt(btn.dataset.price, 10));
+    });
+  });
+  updateCartUI();
+}
+
+function addToCart(type, idx) {
+  if (type === 'parts') {
+    shopCart.parts += 1;
+  } else {
+    if (gameState.stock >= gameState.maxStock) {
+      showToast('📦 Etalase penuh! Tidak bisa beli HP/Aksesoris lagi.');
+      return;
+    }
+    shopCart[type][idx] = (shopCart[type][idx] || 0) + 1;
+  }
+  playTone(660, 0.08, 'square', 0.04);
+  updateCartUI();
+}
+
+function updateCartUI() {
+  let total = 0, count = 0, hpQty = 0, accQty = 0;
+  const labels = [];
+  Object.keys(shopCart.hp).forEach((i) => {
+    const q = shopCart.hp[i];
+    if (q) { total += q * catalogData.phones[i].newCost; count += q; hpQty += q; }
+  });
+  Object.keys(shopCart.acc).forEach((i) => {
+    const q = shopCart.acc[i];
+    if (q) { total += q * catalogData.accessories[i].cost; count += q; accQty += q; }
+  });
+  if (shopCart.parts) { total += shopCart.parts * 40000; count += shopCart.parts; }
+  if (hpQty) labels.push(`${hpQty} HP`);
+  if (accQty) labels.push(`${accQty} Aks`);
+  if (shopCart.parts) labels.push(`${shopCart.parts} Part`);
+  document.getElementById('shop-cart-total').textContent = formatRupiah(total);
+  document.getElementById('shop-cart-summary').textContent = count ? labels.join(' • ') : 'Belum ada item';
+  const btn = document.getElementById('btn-shop-checkout');
+  if (count === 0) {
+    btn.disabled = true;
+    btn.className = 'bg-slate-600 text-slate-300 text-xs font-extrabold px-4 py-2 rounded-xl shrink-0';
+    btn.textContent = 'Bayar';
+  } else {
+    btn.disabled = false;
+    btn.className = 'bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow transition shrink-0';
+    btn.textContent = `Bayar ${formatShortRp(total)}`;
+  }
+}
+
+function checkoutShop() {
+  let hpQty = 0, accQty = 0, partsQty = shopCart.parts, total = 0;
+  Object.keys(shopCart.hp).forEach((i) => { hpQty += shopCart.hp[i]; total += shopCart.hp[i] * catalogData.phones[i].newCost; });
+  Object.keys(shopCart.acc).forEach((i) => { accQty += shopCart.acc[i]; total += shopCart.acc[i] * catalogData.accessories[i].cost; });
+  total += partsQty * 40000;
+  if (hpQty + accQty + partsQty === 0) { showToast('🛒 Keranjang masih kosong!'); return; }
+  const room = Math.max(0, gameState.maxStock - gameState.stock);
+  if (hpQty + accQty > room) {
+    showToast(`📦 Etalase cuma muat ${room} unit lagi. Kurangi pesanan HP/Aksesoris.`);
+    return;
+  }
+  if (gameState.balance < total) {
+    showToast(`❌ Kas kurang! Butuh ${formatRupiah(total)}, saldo ${formatRupiah(gameState.balance)}.`);
+    return;
+  }
+  gameState.balance -= total;
+  gameState.totalExpense += total;
+  gameState.pendingDelivery = { hpQty, accQty, partsQty, paid: total };
+  saveGame();
+  syncHUD();
+  document.getElementById('shop-app-modal').classList.add('hidden');
+  spawnCourier();
+  showToast(`🛵 Pesanan dibayar ${formatShortRp(total)}. Kurir berangkat!`);
+  addLiveFeedMessage('Rudi', `🛒 Pesanan kulakan dibayar ${formatRupiah(total)} via aplikasi. Kurir berangkat!`, 'chat');
+}
+
 function boostEnergy(amt = 30, msg = '☕ Mental Rudi pulih!') {
   gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + amt);
   playTone(720, 0.15, 'sine', 0.06);

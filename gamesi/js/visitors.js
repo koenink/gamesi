@@ -57,6 +57,12 @@ class Visitor {
           startLiveTradeInVote(this);
         } else if (this.purpose === 'SERVICE' && !activeTradeIn && !activeServiceTx) {
           startServiceTransactionPause(this);
+        } else if (this.purpose === 'COURIER') {
+          receiveDelivery(this);
+          this.state = 'WALKING';
+          this.targetPos.set(this.dir === 1 ? 20 : -20, 0, this.laneZ);
+          scene.remove(this.mesh);
+          this.removeMe = true;
         } else {
           resolveCustomerTransaction(this);
           this.state = 'WALKING';
@@ -89,7 +95,7 @@ class Visitor {
       this.state = 'APPROACHING';
       this.targetPos.set(POSITIONS.neighborRightSpot.x + (Math.random() - 0.5) * 0.8, 0, POSITIONS.neighborRightSpot.z);
     } else if (
-      gameState.status === 'BUKA' &&
+      (gameState.status === 'BUKA' || this.purpose === 'COURIER') &&
       this.willStop &&
       !this.hasVisited &&
       this.purpose !== 'NEIGHBOR' &&
@@ -121,7 +127,7 @@ class Visitor {
       this.mesh.rotation.y = Math.atan2(dx, dz);
       this.animateWalk(curSpd, delta);
     } else if (this.state === 'APPROACHING') {
-      if (gameState.status === 'BUKA' || this.purpose === 'NEIGHBOR') {
+      if (gameState.status === 'BUKA' || this.purpose === 'NEIGHBOR' || this.purpose === 'COURIER') {
         if ((this.purpose === 'SELL_USED' || this.purpose === 'SERVICE') && isGamePausedForTransaction()) {
           this.state = 'WALKING';
           this.targetPos.set(this.dir === 1 ? 20 : -20, 0, this.laneZ);
@@ -205,4 +211,31 @@ function spawnTradeInCustomer(sender = 'Penonton_LIVE') {
   visitors.push(seller);
   addLiveFeedMessage(sender, '📲 Pelanggan datang mau jual HP bekas ke Rudi Cell!', 'gift');
   showToast('📲 Pelanggan bawa HP bekas menuju etalase!');
+}
+
+// FITUR: kurir membawa kiriman pesanan kulakan dari aplikasi belanja. Kurir
+// berjalan ke etalase, menyerahkan kotak (receiveDelivery), lalu pulang.
+function spawnCourier() {
+  if (visitors.length >= MAX_VISITORS) {
+    const idx = visitors.findIndex((v) => !v.removeMe && (v.purpose === 'NEIGHBOR' || v.state === 'WALKING'));
+    if (idx !== -1) {
+      scene.remove(visitors[idx].mesh);
+      visitors.splice(idx, 1);
+    } else {
+      showToast('👥 Koridor padat, kurir menunggu di luar...');
+      return false;
+    }
+  }
+  const c = new Visitor(visitors.length + 1, false, 'COURIER');
+  c.dir = 1;
+  c.laneZ = 1.1;
+  c.mesh.position.set(-8.5, 0, 1.1);
+  c.targetPos.set(20, 0, 1.1); // arahkan jalan ke +x (lewati stopZone etalase)
+  c.willStop = true;
+  c.speed = 1.7;
+  attachDeliveryBox(c.mesh);
+  visitors.push(c);
+  playTone(540, 0.16, 'triangle', 0.06);
+  addLiveFeedMessage('Kurir', '🛵 Kurir berangkat membawa pesanan kulakan Rudi!', 'gift');
+  return true;
 }

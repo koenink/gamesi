@@ -59,7 +59,8 @@ const gameState = {
   promoTimer: 0,
   chapterUnlocked: 1,
   isPortraitPreview: false,
-  timeScale: 1
+  timeScale: 1,
+  pendingDelivery: null
 };
 
 let activeTradeIn = null;
@@ -128,7 +129,8 @@ function saveGame() {
       serviceDone: gameState.serviceDone,
       energy: gameState.energy,
       chapterUnlocked: gameState.chapterUnlocked,
-      timeScale: gameState.timeScale
+      timeScale: gameState.timeScale,
+      pendingDelivery: gameState.pendingDelivery
     }));
   } catch (_) {}
 }

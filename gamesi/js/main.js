@@ -99,6 +99,12 @@ window.onload = async function () {
   syncHUD();
   syncTimeSpeedUI();
 
+  // FITUR: jika ada pesanan kulakan yang sudah dibayar tapi kurir belum sampai
+  // saat halaman di-refresh, spawn ulang kurir supaya kiriman tetap sampai.
+  if (gameState.pendingDelivery) {
+    setTimeout(() => { if (gameState.pendingDelivery) spawnCourier(); }, 1500);
+  }
+
   // Buka context audio setelah interaksi pertama (autoplay policy browser).
   const unlockAudio = () => {
     try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch (_) {}

@@ -618,6 +618,20 @@ function setServicePhoneVisible(vis) {
   if (servicePhoneMesh) servicePhoneMesh.visible = Boolean(vis);
 }
 
+// FITUR: pasang kotak kiriman di tangan kurir (visitor purpose COURIER) supaya
+// terlihat membawa paket belanjaan dari aplikasi. Dipanggil dari spawnCourier.
+function attachDeliveryBox(mesh) {
+  if (!mesh) return null;
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 0.3, 0.32),
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 })
+  );
+  box.position.set(0.26, 1.02, 0.12);
+  mesh.add(box);
+  mesh.userData.courierBox = box;
+  return box;
+}
+
 function setCameraPreset(key) {
   const p = CAMERA_PRESETS[key];
   if (!p) return;
