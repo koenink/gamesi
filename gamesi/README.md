@@ -1,0 +1,81 @@
+# Rudi Cell 3D — Game Simulasi Konter HP & Servis (TikTok Live-ready)
+
+Game simulasi 3D mengelola kios "Rudi Cell" di koridor mal: jual HP baru & bekas,
+terima servis, kulakan stok, dan ambil keputusan jual-beli HP bekas bersama
+penonton LIVE lewat vote `!terima` / `!tolak`. Dibuat dengan HTML + JavaScript
+(Three.js r128) + Tailwind CSS — tanpa framework game, tanpa build step wajib
+(CSS Tailwind sudah di-prebuild ke `css/tailwind.css`).
+
+## Menjalankan
+- Buka `index.html` lewat GitHub Pages (HTTPS) atau hosting statis lain.
+- **Mode simulasi (tanpa server):** tombol "Stok & LIVE" memunculkan tombol
+  simulasi chat (`!terima`/`!tolak`/`!promo`/`!buka`/`!istirahat`) dan gift
+  (Kopi / Sultan / Tes Jual Bekas) — tiruan interaksi penonton TikTok.
+- **Integrasi TikTok Live sungguhan** butuh backend terpisah (lihat "Roadmap").
+
+## Struktur proyek
+```
+index.html              markup + HUD + panel pause transaksi
+css/tailwind.css        Tailwind statis (hasil build — lihat "Rebuild Tailwind")
+css/style.css           CSS kustom (font, layout viewport, animasi popup)
+js/audio.js             efek suara (WebAudio)
+js/state.js             state global, katalog, save/load localStorage
+js/scene3d.js           scene Three.js (mall, kios, karakter, kamera, material cache)
+js/visitors.js          logika visitor berjalan + spawn VIP / trade-in
+js/transactions.js      transaksi jual bekas (vote) & servis (pause)
+js/rudi.js              gerak & aktivitas Rudi, restock, boost energy
+js/ui.js                sinkronisasi HUD, toast, live feed, binding tombol
+js/main.js              game loop, FPS meter, visibility/context-lost handling
+data/catalog.json       daftar HP, aksesori, servis, kondisi bekas
+tailwind.config.js      config Tailwind (untuk rebuild CSS)
+tailwind.input.css      sumber @tailwind directives (untuk rebuild CSS)
+```
+
+## Optimasi tablet (sudah diterapkan)
+Tujuan: kurangi panas & baterai saat live 2–3 jam di tablet.
+
+- **Shadow map** 1024 → 512; type `PCFSoftShadowMap` → `PCFShadowMap` (lebih ringan).
+- **Visitor tidak `castShadow`** — hanya Rudi. Ini pengurangan beban shadow terbesar
+  karena visitor banyak & terus bergerak (shadow map digambar ulang tiap frame).
+- **Material & geometri karakter di-cache** — sebelumnya setiap visitor membuat
+  material/geometri baru (puluhan duplikat); sekarang ~14 material + 7 geometri total.
+- **Pixel ratio dicapai 1.5** (sebelumnya 2); **antialias dimatikan** pada layar
+  high-DPR (sudah halus secara alami).
+- **`MAX_VISITORS = 24`** — cegah lag mendadak saat tap penonton membanjiri koridor.
+- **`requestAnimationFrame` dijeda saat tab hidden**; auto-save pada
+  `visibilitychange` & `pagehide` (progress tidak hilang saat streamer ganti app).
+- **Handler `webglcontextlost`** — tablet tidak blank permanen saat ganti app berat.
+- **Tailwind CDN (~3MB JIT di-browser) diganti CSS statis** hasil build.
+- **FPS meter** (tombol 📊 di HUD) untuk cek performa langsung di tablet tanpa
+  sambungkan ke laptop. Hijau ≥50, kuning ≥30, merah <30.
+
+## Rebuild Tailwind (jika mengubah class di HTML/JS)
+Tidak bisa di tablet — gunakan laptop/PC dengan Node.js:
+```
+npm install -g tailwindcss@3        # sekali saja
+npx tailwindcss -i ./tailwind.input.css -o ./css/tailwind.css --minify
+```
+`tailwind.config.js` & `tailwind.input.css` sudah disertakan di root repo.
+
+## Deploy via gitUploader (dari tablet)
+1. Siapkan ZIP berisi **seluruh isi folder ini** (atau pakai zip yang sudah
+   disediakan). Folder pembungkus tidak masalah — gitUploader bisa membuangnya.
+2. Buka `gitUploader.html`, isi token GitHub, pilih repo & branch (mis. `main`).
+3. Drop ZIP ke kotak unggah. Set **"Naik 1 tingkat"** (buang folder pembungkus)
+   supaya file langsung ke root repo. Tulis pesan commit, lalu **Commit**.
+4. Buka `https://NAMA-GITHUB-KAMU.github.io/gamesi/` di tablet.
+
+## Roadmap (belum dikerjakan)
+- **Backend Node.js kecil + WebSocket** untuk event TikTok Live sungguhan
+  (tap / like / comment / gift). Pakai library `tiktok-live-connector` (npm).
+  Deploy di Railway / Render / Fly.io — GitHub Pages tidak bisa jalankan backend.
+- Ganti tombol simulasi (`sim-chat-btn` / `sim-gift-btn`) dengan handler WebSocket
+  yang memanggil fungsi yang sama (`castTradeInVote`, `spawnVipCustomer`,
+  `spawnTradeInCustomer`, `boostEnergy`, dst.) — jembatan sudah siap.
+
+## Catatan
+- `js/game.js` (versi lama single-file 1034 baris) **sudah dihapus** — file yatim
+  yang tidak di-load `index.html` dan hanya membebani repo.
+- Data permainan (kas, stok, servis, babak) tersimpan di `localStorage` perangkat.
+- Token GitHub di gitUploader hanya disimpan di browser perangkatmu (localStorage),
+  tidak pernah dikirim ke server pihak ketiga.
