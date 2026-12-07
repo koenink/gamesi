@@ -1,0 +1,6 @@
+/* Sumber untuk rebuild css/tailwind.css. Jangan edit langsung css/tailwind.css —
+   edit HTML/JS (class Tailwind), lalu rebuild dengan:
+   npx tailwindcss -i ./tailwind.input.css -o ./css/tailwind.css --minify */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

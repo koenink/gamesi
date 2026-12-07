@@ -68,12 +68,32 @@ function initScene3D(containerEl, phonesCatalog, maxStock) {
   camera.position.copy(cameraRig.currentPos);
   camera.lookAt(cameraRig.currentTarget);
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // OPTIMASI TABLET: antialias dimatikan pada layar high-DPR (sudah halus secara
+  // alami), pixel ratio dicapai 1.5 (cukup tajam, jauh lebih ringan dari 2), dan
+  // shadow type diturunkan dari PCFSoftShadowMap ke PCFShadowMap (lebih ringan).
+  const dpr = window.devicePixelRatio || 1;
+  renderer = new THREE.WebGLRenderer({
+    antialias: dpr < 2,
+    powerPreference: 'high-performance',
+    alpha: false
+  });
   renderer.setSize(w, h);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(dpr, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
+
+  // Tangani kehilangan context WebGL (umum di tablet saat ganti app/notifikasi):
+  // hentikan render sampai context pulih. Tanpa ini, game bisa blank hitam permanen.
+  renderer.domElement.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    window.__webglContextLost = true;
+    if (window.__showToastSafe) window.__showToastSafe('⚠️ Grafis terputar sebentar — kembali ke app untuk pulih.');
+  }, false);
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    window.__webglContextLost = false;
+    if (renderer) renderer.clear();
+  }, false);
 
   containerEl.innerHTML = '';
   containerEl.appendChild(renderer.domElement);
@@ -91,8 +111,10 @@ function setupLights() {
   const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.75);
   dirLight.position.set(8, 16, 10);
   dirLight.castShadow = true;
-  dirLight.shadow.mapSize.width = 1024;
-  dirLight.shadow.mapSize.height = 1024;
+  // OPTIMASI TABLET: shadow map 512 (sebelumnya 1024) = ~4× lebih ringan digambar
+  // per frame, masih cukup tajam untuk skala kios mal ini.
+  dirLight.shadow.mapSize.width = 512;
+  dirLight.shadow.mapSize.height = 512;
   const d = 18;
   dirLight.shadow.camera.left = -d;
   dirLight.shadow.camera.right = d;
@@ -487,54 +509,85 @@ function rebuildDisplayAndShelf(phonesCatalog, maxStock) {
   }
 }
 
+// OPTIMASI TABLET: cache material per (warna, roughness, metalness) dan cache
+// geometri bentuk karakter. Sebelumnya setiap createChar membuat 3 material baru
+// + beberapa BoxGeometry baru → 14 visitor = puluhan material & geometri duplikat.
+// Sekarang total ~14 material dan 7 geometri saja, stabil walau visitor bertambah.
+const _matCache = {};
+function getCachedMat(color, roughness, metalness = 0) {
+  const key = color + ':' + roughness + ':' + metalness;
+  let m = _matCache[key];
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    _matCache[key] = m;
+  }
+  return m;
+}
+
+const _geo = {
+  leg:   new THREE.BoxGeometry(0.18, 0.58, 0.18),
+  torso: new THREE.BoxGeometry(0.48, 0.62, 0.28),
+  arm:   new THREE.BoxGeometry(0.14, 0.48, 0.14),
+  head:  new THREE.BoxGeometry(0.36, 0.36, 0.36),
+  hair:  new THREE.BoxGeometry(0.39, 0.14, 0.39),
+  vest:  new THREE.BoxGeometry(0.5, 0.56, 0.3),
+  bag:   new THREE.BoxGeometry(0.16, 0.28, 0.26)
+};
+let _skinIdx = 0;
+
 function createChar(shirtColor, hasBag = false, isRudi = false) {
   const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: SKIN_TONES[Math.floor(Math.random() * SKIN_TONES.length)], roughness: 0.6 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.5 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+  // Putar skin tone secara deterministik supaya ke-4 material skin tetap ter-cache.
+  const skinColor = SKIN_TONES[_skinIdx % SKIN_TONES.length];
+  _skinIdx++;
+  const skinMat = getCachedMat(skinColor, 0.6);
+  const shirtMat = getCachedMat(shirtColor, 0.5);
+  const pantsMat = getCachedMat(0x1e293b, 0.7);
 
-  const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.18), pantsMat);
+  // OPTIMASI TABLET: hanya Rudi yang castShadow (1 tokoh statis). Visitor TIDAK
+  // castShadow — ini pengurangan beban shadow terbesar karena jumlah visitor
+  // banyak dan terus bergerak (shadow map harus gambar ulang tiap frame).
+  const castSh = isRudi;
+
+  const leftLeg = new THREE.Mesh(_geo.leg, pantsMat);
   leftLeg.position.set(-0.12, 0.29, 0);
-  leftLeg.castShadow = true;
+  leftLeg.castShadow = castSh;
   g.add(leftLeg);
 
-  const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, 0.18), pantsMat);
+  const rightLeg = new THREE.Mesh(_geo.leg, pantsMat);
   rightLeg.position.set(0.12, 0.29, 0);
-  rightLeg.castShadow = true;
+  rightLeg.castShadow = castSh;
   g.add(rightLeg);
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.28), shirtMat);
+  const torso = new THREE.Mesh(_geo.torso, shirtMat);
   torso.position.set(0, 0.88, 0);
-  torso.castShadow = true;
+  torso.castShadow = castSh;
   g.add(torso);
 
-  const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.48, 0.14), shirtMat);
+  const rightArm = new THREE.Mesh(_geo.arm, shirtMat);
   rightArm.position.set(0.33, 0.92, 0);
-  rightArm.castShadow = true;
+  rightArm.castShadow = castSh;
   g.add(rightArm);
 
   if (isRudi) {
-    const vest = new THREE.Mesh(
-      new THREE.BoxGeometry(0.5, 0.56, 0.3),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
-    );
+    const vest = new THREE.Mesh(_geo.vest, getCachedMat(0xf59e0b, 0.4));
     vest.position.set(0, 0.88, 0);
     g.add(vest);
   }
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.36), skinMat);
+  const head = new THREE.Mesh(_geo.head, skinMat);
   head.position.set(0, 1.42, 0);
-  head.castShadow = true;
+  head.castShadow = castSh;
   g.add(head);
 
-  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.14, 0.39), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 }));
+  const hair = new THREE.Mesh(_geo.hair, getCachedMat(0x0f172a, 0.8));
   hair.position.set(0, 1.58, 0);
   g.add(hair);
 
   if (hasBag) {
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.26), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+    const bag = new THREE.Mesh(_geo.bag, getCachedMat(0xf43f5e, 0.5));
     bag.position.set(0.34, 0.55, 0.06);
-    bag.castShadow = true;
+    bag.castShadow = false;
     g.add(bag);
   }
 
@@ -565,9 +618,30 @@ function setServicePhoneVisible(vis) {
   if (servicePhoneMesh) servicePhoneMesh.visible = Boolean(vis);
 }
 
+// FITUR: pasang kotak kiriman di tangan kurir (visitor purpose COURIER) supaya
+// terlihat membawa paket belanjaan dari aplikasi. Dipanggil dari spawnCourier.
+function attachDeliveryBox(mesh) {
+  if (!mesh) return null;
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(0.4, 0.3, 0.32),
+    new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 })
+  );
+  box.position.set(0.26, 1.02, 0.12);
+  mesh.add(box);
+  mesh.userData.courierBox = box;
+  return box;
+}
+
 function setCameraPreset(key) {
   const p = CAMERA_PRESETS[key];
   if (!p) return;
+  // Saat pause transaksi, kamera sedang di-zoom ke titik hand-off. Kalau streamer
+  // memilih preset manual di tengah pause, anggap override — bersihkan state
+  // tersimpan agar release tidak menimpa pilihan streamer.
+  if (isGamePausedForTransaction()) {
+    cameraRig._txSavedPos = null;
+    cameraRig._txSavedTarget = null;
+  }
   cameraRig.desiredPos.copy(p.pos);
   cameraRig.desiredTarget.copy(p.target);
   cameraRig.yawOffset = 0;
@@ -577,6 +651,34 @@ function setCameraPreset(key) {
       ? 'cam-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0'
       : 'cam-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0';
   });
+}
+
+// FITUR: zoom kamera ke titik hand-off (tangan/HP) saat pause transaksi, supaya
+// saat game pause terasa fokus ke aksi jual/servis — bukan "dunia beku". Kamera
+// di-zoom ke posisi visitor (titik hand-off) dengan sudut 3/4 dekat & rendah.
+function focusCameraOnTransaction() {
+  if (!cameraRig._txSavedPos) {
+    cameraRig._txSavedPos = cameraRig.desiredPos.clone();
+    cameraRig._txSavedTarget = cameraRig.desiredTarget.clone();
+  }
+  let fx = POSITIONS.stopZone.x, fz = POSITIONS.stopZone.z;
+  const v = (activeTradeIn && activeTradeIn.visitor) || (activeServiceTx && activeServiceTx.visitor);
+  if (v && v.mesh) { fx = v.mesh.position.x; fz = v.mesh.position.z; }
+  cameraRig.desiredPos.set(fx + 1.7, 2.0, fz + 3.3);
+  cameraRig.desiredTarget.set(fx, 1.05, fz);
+  cameraRig.yawOffset = 0;
+  cameraRig.pitchOffset = 0;
+}
+
+// Kembalikan kamera ke preset sebelum pause (dipanggil saat transaksi selesai).
+// Kamera lerp menghaluskan transisi — tidak ada cut mendadak.
+function releaseCameraFromTransaction() {
+  if (cameraRig._txSavedPos) {
+    cameraRig.desiredPos.copy(cameraRig._txSavedPos);
+    cameraRig.desiredTarget.copy(cameraRig._txSavedTarget);
+    cameraRig._txSavedPos = null;
+    cameraRig._txSavedTarget = null;
+  }
 }
 
 function setupCameraInteraction() {
@@ -607,6 +709,7 @@ function resizeScene3D(containerEl) {
 
 function renderScene3D(delta) {
   if (!renderer || !scene || !camera) return;
+  if (window.__webglContextLost) return;
   cameraRig.currentPos.lerp(cameraRig.desiredPos, 5 * delta);
   cameraRig.currentTarget.lerp(cameraRig.desiredTarget, 5 * delta);
 

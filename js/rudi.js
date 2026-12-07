@@ -13,23 +13,21 @@ function updateRudi(delta) {
   if (!rudiGroup) return;
 
   const paused = isGamePausedForTransaction();
-  const frontBusy = hasFrontCustomerActivity();
-  const shouldWorkService = (
-    gameState.status === 'BUKA' &&
-    !frontBusy &&
-    gameState.serviceQueue.some((j) => j.progress < 1)
-  );
 
+  // FITUR: Rudi tidak lagi auto-jalan ke meja servis. Saat BUKA ia jaga etalase,
+  // saat ISTIRAHAT ia ke bangku. Pengerjaan servis sekarang manual lewat tombol
+  // "Meja Servis" (completeOneServiceJob).
   let target = POSITIONS.counterWork;
   let activityText = paused ? 'Sedang Transaksi (Pause)' : 'Jaga Etalase HP';
 
   if (gameState.status === 'ISTIRAHAT' && !paused) {
     target = POSITIONS.loungeBench;
     activityText = 'Istirahat di Bangku';
-  } else if (shouldWorkService) {
-    target = POSITIONS.serviceDesk;
-    const curJob = gameState.serviceQueue.find((j) => j.progress < 1);
-    activityText = `Servis: ${curJob.phone} (${Math.round(curJob.progress * 100)}%)`;
+  } else if (!paused && gameState.status === 'BUKA') {
+    const pending = gameState.serviceQueue.filter((j) => j.progress < 1).length;
+    if (pending > 0) {
+      activityText = `Jaga Etalase • ${pending} servis menunggu (tekan Kamera Servis)`;
+    }
   }
 
   document.getElementById('hud-rudi-activity').textContent = activityText;
@@ -61,42 +59,10 @@ function updateRudi(delta) {
       if (gameState.energy < gameState.maxEnergy) {
         gameState.energy = Math.min(gameState.maxEnergy, gameState.energy + delta * 8);
       }
-    } else if (!paused && shouldWorkService) {
-      rudiGroup.position.y = 0;
-      rightArm.rotation.x = -0.95 + Math.sin(performance.now() * 0.015) * 0.3;
-      setServicePhoneVisible(true);
-
-      const job = gameState.serviceQueue.find((j) => j.progress < 1);
-      if (job) {
-        job.progress = Math.min(1, job.progress + delta * 0.16);
-        if (job.progress >= 1) {
-          gameState.energy = Math.max(0, gameState.energy - 3);
-          if (job.isInternalUsedPhone) {
-            const idx = gameState.serviceQueue.indexOf(job);
-            if (idx !== -1) gameState.serviceQueue.splice(idx, 1);
-            gameState.totalExpense += job.partCost;
-            gameState.usedPhones.push({
-              id: `used-${Date.now()}`,
-              name: job.phone,
-              buyPrice: job.buyPrice + job.partCost,
-              sellPrice: job.resellPrice,
-              condition: 'Refurbished Normal 96%'
-            });
-            playTone(760, 0.16, 'sine', 0.06);
-            spawnFloatingPopup('Servis Bekas Beres!', new THREE.Vector3(2.05, 2.2, -2.1), '#a855f7');
-            addLiveFeedMessage('Rudi_Servis', `🛠️ ${job.phone} selesai diperbaiki & masuk Etalase Bekas!`, 'sale');
-          } else {
-            playTone(760, 0.16, 'sine', 0.06);
-            spawnFloatingPopup('Siap Diambil!', new THREE.Vector3(2.05, 2.2, -2.1), '#06b6d4');
-            addLiveFeedMessage('Rudi_Servis', `✅ Servis ${job.phone} (${job.desc}) selesai & siap diambil ${job.customer}!`, 'sale');
-          }
-          saveGame();
-          syncHUD();
-        }
-      }
     } else {
       rudiGroup.position.y = 0;
       setServicePhoneVisible(gameState.serviceQueue.length > 0);
+      // Animasi tangan kerja singkat setelah completeOneServiceJob dipanggil.
       if (!paused && workAnimTimer > 0) {
         workAnimTimer -= delta;
         rightArm.rotation.x = -0.9 + Math.sin(workAnimTimer * 18) * 0.35;
@@ -105,6 +71,72 @@ function updateRudi(delta) {
       }
     }
   }
+}
+
+// FITUR: kerjakan 1 job servis secara manual (dipanggil saat tekan tombol
+// "Meja Servis"). Tidak ada auto-jalan ke meja servis — streamer yang memutuskan
+// kapan memproses antrean. 5 antrean → tekan 5×. Return true jika ada job dikerjakan.
+function completeOneServiceJob() {
+  const job = gameState.serviceQueue.find((j) => j.progress < 1);
+  if (!job) return false;
+  job.progress = 1;
+  gameState.energy = Math.max(0, gameState.energy - 3);
+
+  // Pindahkan Rudi ke meja servis & mainkan animasi kerja singkat (workAnimTimer).
+  if (rudiGroup) {
+    rudiGroup.position.set(POSITIONS.serviceDesk.x, 0, POSITIONS.serviceDesk.z + 0.6);
+    rudiGroup.rotation.y = Math.PI; // hadap meja servis
+  }
+  workAnimTimer = 0.7;
+  setServicePhoneVisible(true);
+
+  const popPos = new THREE.Vector3(2.05, 2.2, -2.1);
+  if (job.isInternalUsedPhone) {
+    const idx = gameState.serviceQueue.indexOf(job);
+    if (idx !== -1) gameState.serviceQueue.splice(idx, 1);
+    gameState.totalExpense += job.partCost;
+    gameState.usedPhones.push({
+      id: `used-${Date.now()}`,
+      name: job.phone,
+      buyPrice: job.buyPrice + job.partCost,
+      sellPrice: job.resellPrice,
+      condition: 'Refurbished Normal 96%'
+    });
+    playTone(760, 0.16, 'sine', 0.06);
+    spawnFloatingPopup('Servis Bekas Beres!', popPos, '#a855f7');
+    addLiveFeedMessage('Rudi_Servis', `🛠️ ${job.phone} selesai diperbaiki & masuk Etalase Bekas!`, 'sale');
+  } else {
+    playTone(760, 0.16, 'sine', 0.06);
+    spawnFloatingPopup('Siap Diambil!', popPos, '#06b6d4');
+    addLiveFeedMessage('Rudi_Servis', `✅ Servis ${job.phone} (${job.desc}) selesai & siap diambil ${job.customer}!`, 'sale');
+  }
+  checkStoryProgression();
+  saveGame();
+  syncHUD();
+  return true;
+}
+
+// FITUR: kecepatan waktu (Lambat/Normal/Cepat). Dipanggil dari tombol speed-btn.
+function setTimeSpeed(key) {
+  const v = TIME_SPEEDS[key];
+  if (v === undefined) return;
+  gameState.timeScale = v;
+  saveGame();
+  syncTimeSpeedUI();
+  const label = key === 'slow' ? 'Lambat (0.5×)' : key === 'fast' ? 'Cepat (2×)' : 'Normal (1×)';
+  showToast(`⏱️ Kecepatan waktu: ${label}`);
+}
+
+// Sinkronkan tombol speed-btn agar aktif sesuai gameState.timeScale (dipanggil
+// juga saat load, supaya reload mempertahankan tampilan tombol yang aktif).
+function syncTimeSpeedUI() {
+  const cur = gameState.timeScale || 1;
+  const key = cur === 0.5 ? 'slow' : cur === 2 ? 'fast' : 'normal';
+  document.querySelectorAll('.speed-btn').forEach((btn) => {
+    btn.className = btn.dataset.speed === key
+      ? 'speed-btn active bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0'
+      : 'speed-btn bg-white/85 hover:bg-white text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-xl shadow transition shrink-0';
+  });
 }
 
 function setTenantStatus(st, msg = '') {
@@ -145,6 +177,134 @@ function restockItem(type, isFree = false) {
   playTone(580, 0.13, 'triangle', 0.06);
   saveGame();
   syncHUD();
+}
+
+// ===== APLIKASI BELANJA KULAKAN (mini-game) =====
+// Alur: tombol 🛒 Kulakan → buka aplikasi di HP → pilih produk → bayar →
+// kurir berangkat (spawnCourier) → sampai etalase → receiveDelivery → stok naik.
+// Etalase HP & aksesoris share gameState.stock (model jualan existing), jadi
+// beli HP maupun aksesoris sama-sama mengisi etalase (cap maxStock).
+let shopCart = { hp: {}, acc: {}, parts: 0 };
+
+function openShopApp() {
+  if (gameState.pendingDelivery) {
+    showToast('🛵 Kurir masih dalam perjalanan. Tunggu kiriman dulu!');
+    return;
+  }
+  shopCart = { hp: {}, acc: {}, parts: 0 };
+  renderShopApp();
+  document.getElementById('shop-app-modal').classList.remove('hidden');
+  playTone(620, 0.12, 'triangle', 0.05);
+}
+
+function shopProductCard(type, idx, name, price, icon, color, disabled, sublabel) {
+  const disAttr = disabled ? 'disabled' : '';
+  const disClass = disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-emerald-500';
+  const bg = '#' + String(color || '0x888888').replace(/^0x/, '');
+  return `<div class="flex items-center gap-2 bg-slate-800/70 rounded-xl p-2">
+    <div class="w-9 h-9 rounded-lg flex items-center justify-center text-base shrink-0" style="background:${bg}22">${icon}</div>
+    <div class="flex-1 min-w-0">
+      <div class="text-[11px] font-bold text-white truncate">${name}</div>
+      <div class="text-[10px] text-slate-400 truncate">${sublabel}</div>
+    </div>
+    <div class="text-right shrink-0">
+      <div class="text-[11px] font-bold text-emerald-300">${formatRupiah(price)}</div>
+      <button class="shop-add-btn mt-0.5 bg-emerald-600 ${disClass} text-white text-[10px] font-bold px-2 py-0.5 rounded-lg transition" data-type="${type}" data-idx="${idx}" data-price="${price}" ${disAttr}>+ Tambah</button>
+    </div>
+  </div>`;
+}
+
+function renderShopApp() {
+  document.getElementById('shop-balance').textContent = formatRupiah(gameState.balance);
+  const etalaseFull = gameState.stock >= gameState.maxStock;
+  const parts = [];
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300 px-1 pt-1">HP Baru → Etalase</div>');
+  catalogData.phones.forEach((p, i) => {
+    parts.push(shopProductCard('hp', i, p.name, p.newCost, '📱', p.color, etalaseFull, '+1 unit etalase'));
+  });
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 px-1 pt-2">Aksesoris → Etalase</div>');
+  catalogData.accessories.forEach((a, i) => {
+    parts.push(shopProductCard('acc', i, a.name, a.cost, '🔌', '0xf59e0b', etalaseFull, '+1 unit etalase'));
+  });
+  parts.push('<div class="text-[10px] font-bold uppercase tracking-wider text-cyan-300 px-1 pt-2">Sparepart Servis</div>');
+  parts.push(shopProductCard('parts', 0, 'Paket Sparepart Servis', 40000, '🛠️', '0x06b6d4', false, '+1 sparepart meja servis'));
+  const list = document.getElementById('shop-product-list');
+  list.innerHTML = parts.join('');
+  list.querySelectorAll('.shop-add-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      addToCart(btn.dataset.type, parseInt(btn.dataset.idx, 10), parseInt(btn.dataset.price, 10));
+    });
+  });
+  updateCartUI();
+}
+
+function addToCart(type, idx) {
+  if (type === 'parts') {
+    shopCart.parts += 1;
+  } else {
+    if (gameState.stock >= gameState.maxStock) {
+      showToast('📦 Etalase penuh! Tidak bisa beli HP/Aksesoris lagi.');
+      return;
+    }
+    shopCart[type][idx] = (shopCart[type][idx] || 0) + 1;
+  }
+  playTone(660, 0.08, 'square', 0.04);
+  updateCartUI();
+}
+
+function updateCartUI() {
+  let total = 0, count = 0, hpQty = 0, accQty = 0;
+  const labels = [];
+  Object.keys(shopCart.hp).forEach((i) => {
+    const q = shopCart.hp[i];
+    if (q) { total += q * catalogData.phones[i].newCost; count += q; hpQty += q; }
+  });
+  Object.keys(shopCart.acc).forEach((i) => {
+    const q = shopCart.acc[i];
+    if (q) { total += q * catalogData.accessories[i].cost; count += q; accQty += q; }
+  });
+  if (shopCart.parts) { total += shopCart.parts * 40000; count += shopCart.parts; }
+  if (hpQty) labels.push(`${hpQty} HP`);
+  if (accQty) labels.push(`${accQty} Aks`);
+  if (shopCart.parts) labels.push(`${shopCart.parts} Part`);
+  document.getElementById('shop-cart-total').textContent = formatRupiah(total);
+  document.getElementById('shop-cart-summary').textContent = count ? labels.join(' • ') : 'Belum ada item';
+  const btn = document.getElementById('btn-shop-checkout');
+  if (count === 0) {
+    btn.disabled = true;
+    btn.className = 'bg-slate-600 text-slate-300 text-xs font-extrabold px-4 py-2 rounded-xl shrink-0';
+    btn.textContent = 'Bayar';
+  } else {
+    btn.disabled = false;
+    btn.className = 'bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white text-xs font-extrabold px-4 py-2 rounded-xl shadow transition shrink-0';
+    btn.textContent = `Bayar ${formatShortRp(total)}`;
+  }
+}
+
+function checkoutShop() {
+  let hpQty = 0, accQty = 0, partsQty = shopCart.parts, total = 0;
+  Object.keys(shopCart.hp).forEach((i) => { hpQty += shopCart.hp[i]; total += shopCart.hp[i] * catalogData.phones[i].newCost; });
+  Object.keys(shopCart.acc).forEach((i) => { accQty += shopCart.acc[i]; total += shopCart.acc[i] * catalogData.accessories[i].cost; });
+  total += partsQty * 40000;
+  if (hpQty + accQty + partsQty === 0) { showToast('🛒 Keranjang masih kosong!'); return; }
+  const room = Math.max(0, gameState.maxStock - gameState.stock);
+  if (hpQty + accQty > room) {
+    showToast(`📦 Etalase cuma muat ${room} unit lagi. Kurangi pesanan HP/Aksesoris.`);
+    return;
+  }
+  if (gameState.balance < total) {
+    showToast(`❌ Kas kurang! Butuh ${formatRupiah(total)}, saldo ${formatRupiah(gameState.balance)}.`);
+    return;
+  }
+  gameState.balance -= total;
+  gameState.totalExpense += total;
+  gameState.pendingDelivery = { hpQty, accQty, partsQty, paid: total };
+  saveGame();
+  syncHUD();
+  document.getElementById('shop-app-modal').classList.add('hidden');
+  spawnCourier();
+  showToast(`🛵 Pesanan dibayar ${formatShortRp(total)}. Kurir berangkat!`);
+  addLiveFeedMessage('Rudi', `🛒 Pesanan kulakan dibayar ${formatRupiah(total)} via aplikasi. Kurir berangkat!`, 'chat');
 }
 
 function boostEnergy(amt = 30, msg = '☕ Mental Rudi pulih!') {
