@@ -34,11 +34,29 @@ html, body {
   transition: width 0.35s ease, height 0.35s ease, border-radius 0.35s ease, box-shadow 0.35s ease;
 }
 
+/* FITUR TIKTOK LIVE: mode 9:16 — area game 16:9 landscape di tengah, latar
+   hitam di atas/bawah untuk menu (HUD & footer). Boundary game vs menu jelas. */
+#app-shell.portrait-mode {
+  background: #000;
+}
 #app-shell.portrait-mode #game-viewport {
   width: min(100vw, 430px);
   height: min(100vh, 880px);
-  border-radius: 28px;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65), 0 0 0 3px rgba(255, 255, 255, 0.14);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 0 2px rgba(255, 255, 255, 0.08);
+  background: #000;
+}
+#app-shell.portrait-mode #canvas-container {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  bottom: auto;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  transform: translateY(-50%);
+  border-top: 2px solid rgba(255, 255, 255, 0.2);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.2);
 }
 
 #canvas-container {
@@ -65,7 +83,7 @@ canvas {
   white-space: nowrap;
   transform: translate(-50%, -50%);
   animation: floatUpFade 1.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  z-index: 25;
+  z-index: 45;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
 }
 

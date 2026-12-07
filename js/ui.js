@@ -172,6 +172,14 @@ function bindEvents() {
   });
   document.getElementById('btn-shop-checkout').addEventListener('click', () => checkoutShop());
 
+  // FITUR UPGRADE: modal upgrade kios (etalase/asisten/daya tarik/kurir kilat).
+  const openUpgrade = document.getElementById('btn-open-upgrade');
+  if (openUpgrade) openUpgrade.addEventListener('click', () => openUpgradeModal());
+  const upClose = document.getElementById('btn-upgrade-close');
+  if (upClose) upClose.addEventListener('click', () => document.getElementById('upgrade-modal').classList.add('hidden'));
+  const upClose2 = document.getElementById('btn-upgrade-close-2');
+  if (upClose2) upClose2.addEventListener('click', () => document.getElementById('upgrade-modal').classList.add('hidden'));
+
   document.getElementById('btn-rest').addEventListener('click', () => {
     setTenantStatus(gameState.status === 'ISTIRAHAT' ? 'BUKA' : 'ISTIRAHAT',
       gameState.status === 'ISTIRAHAT' ? '🟢 Rudi kembali ke kios!' : '🛋️ Rudi santai sejenak memulihkan mental...');

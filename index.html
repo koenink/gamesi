@@ -12,18 +12,18 @@
        & live. Sekarang pakai CSS statis hasil build (lihat css/tailwind.css).
        Untuk rebuild: jalankan scripts/build_tailwind.sh -->
   <!-- Cache-busting ?v= supaya upload ulang langsung dipakai browser (bukan JS/CSS lama). -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261207" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261208" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="stylesheet" href="./css/style.css?v=20261207" />
+  <link rel="stylesheet" href="./css/style.css?v=20261208" />
 </head>
 <body>
   <div id="app-shell">
     <div id="game-viewport">
       <div id="canvas-container"></div>
-      <div id="floating-layer" class="pointer-events-none absolute inset-0 overflow-hidden z-20"></div>
+      <div id="floating-layer" class="pointer-events-none absolute inset-0 overflow-hidden z-40"></div>
 
       <!-- FPS meter (toggle via tombol 📊 di HUD) — default tersembunyi -->
       <div id="fps-badge" class="hidden absolute top-1 left-1/2 -translate-x-1/2 z-40 bg-black/70 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg pointer-events-none" style="display:none">0 fps</div>
@@ -56,6 +56,27 @@
               <div id="shop-cart-total" class="text-sm font-extrabold text-emerald-300">Rp 0</div>
             </div>
             <button id="btn-shop-checkout" class="bg-slate-600 text-slate-300 text-xs font-extrabold px-4 py-2 rounded-xl shrink-0">Bayar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MODAL UPGRADE KIOS: perluas etalase, asisten servis, daya tarik, kurir kilat -->
+      <div id="upgrade-modal" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm pointer-events-auto p-3">
+        <div class="w-full max-w-sm bg-slate-900 rounded-[1.75rem] border-4 border-sky-700 shadow-2xl overflow-hidden flex flex-col" style="max-height:88vh">
+          <div class="bg-gradient-to-r from-sky-600 to-indigo-600 text-white px-4 py-2.5 flex items-center justify-between">
+            <div>
+              <div class="text-sm font-extrabold">⬆️ Upgrade Kios</div>
+              <div class="text-[10px] opacity-90">Ekspansi & otomatisasi Rudi Cell</div>
+            </div>
+            <button id="btn-upgrade-close" class="text-white/90 hover:text-white text-lg font-bold w-7 h-7 rounded-full bg-white/15 flex items-center justify-center leading-none">×</button>
+          </div>
+          <div class="bg-slate-800/60 px-4 py-1.5 flex justify-between text-[11px] text-slate-200">
+            <span>Saldo Kas Rudi</span><span id="upgrade-balance" class="font-bold text-emerald-300">Rp 0</span>
+          </div>
+          <div id="upgrade-list" class="flex-1 overflow-y-auto px-3 py-2 space-y-2"></div>
+          <div class="bg-slate-800 border-t border-slate-700 px-3 py-2 flex justify-between items-center">
+            <span class="text-[10px] text-slate-400">Upgrade permanen (tersimpan)</span>
+            <button id="btn-upgrade-close-2" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition">Tutup</button>
           </div>
         </div>
       </div>
@@ -342,7 +363,10 @@
           <div class="mb-2.5">
             <div class="flex items-center justify-between mb-1">
               <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Inventaris Kios</div>
-              <button id="btn-open-shop" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg shadow transition">🛒 Kulakan</button>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-open-upgrade" class="bg-sky-500 hover:bg-sky-400 active:scale-95 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg shadow transition">⬆️ Upgrade</button>
+                <button id="btn-open-shop" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-lg shadow transition">🛒 Kulakan</button>
+              </div>
             </div>
             <div id="inventory-panel" class="space-y-1.5"></div>
           </div>
@@ -411,14 +435,14 @@
     </div>
   </div>
 
-<script src="./js/audio.js?v=20261207"></script>
-<script src="./js/state.js?v=20261207"></script>
-<script src="./js/scene3d.js?v=20261207"></script>
-<script src="./js/visitors.js?v=20261207"></script>
-<script src="./js/transactions.js?v=20261207"></script>
-<script src="./js/rudi.js?v=20261207"></script>
-<script src="./js/ui.js?v=20261207"></script>
-<script src="./js/main.js?v=20261207"></script>
+<script src="./js/audio.js?v=20261208"></script>
+<script src="./js/state.js?v=20261208"></script>
+<script src="./js/scene3d.js?v=20261208"></script>
+<script src="./js/visitors.js?v=20261208"></script>
+<script src="./js/transactions.js?v=20261208"></script>
+<script src="./js/rudi.js?v=20261208"></script>
+<script src="./js/ui.js?v=20261208"></script>
+<script src="./js/main.js?v=20261208"></script>
 
 
 </body>

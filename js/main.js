@@ -80,6 +80,17 @@ function animate(now) {
     }
   }
 
+  // FITUR UPGRADE: Asisten Servis — auto-selesai 1 job servis tiap interval
+  // (asistenLevel 1/2/3 = 15/10/6 dtk). Mode auto: tak gerakkan Rudi, tak pakai energy.
+  if (!paused && gameState.upgrades && gameState.upgrades.asistenLevel > 0) {
+    gameState.asistenTimer = (gameState.asistenTimer || 0) + sDelta;
+    const interval = [15, 10, 6][gameState.upgrades.asistenLevel - 1];
+    if (gameState.asistenTimer >= interval) {
+      gameState.asistenTimer = 0;
+      completeOneServiceJob(true);
+    }
+  }
+
   for (let i = visitors.length - 1; i >= 0; i--) {
     visitors[i].update(sDelta, visitors);
     if (visitors[i].removeMe) visitors.splice(i, 1);
@@ -117,6 +128,15 @@ window.onload = async function () {
 
   // Pasang jembatan toast untuk handler context-lost di scene3d.js.
   window.__showToastSafe = showToast;
+
+  // FITUR: update renderer 3D saat ukuran canvas berubah (toggle 9:16, rotate,
+  // resize window) — sebelumnya renderer cuma di-size sekali saat init.
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { try { resizeScene3D(containerEl); } catch (_) {} });
+    ro.observe(containerEl);
+  } else {
+    window.addEventListener('resize', () => { try { resizeScene3D(containerEl); } catch (_) {} });
+  }
 
   addLiveFeedMessage('Kisah_Rudi', 'Optimasi tablet aktif! Game pause otomatis saat jual bekas atau servis.', 'chat');
   animate(performance.now());

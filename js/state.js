@@ -60,7 +60,8 @@ const gameState = {
   chapterUnlocked: 1,
   isPortraitPreview: false,
   timeScale: 1,
-  pendingDelivery: null
+  pendingDelivery: null,
+  upgrades: { etalaseLevel: 0, asistenLevel: 0, dayaTarikLevel: 0, kurirKilat: false }
 };
 
 let activeTradeIn = null;
@@ -130,7 +131,8 @@ function saveGame() {
       energy: gameState.energy,
       chapterUnlocked: gameState.chapterUnlocked,
       timeScale: gameState.timeScale,
-      pendingDelivery: gameState.pendingDelivery
+      pendingDelivery: gameState.pendingDelivery,
+      upgrades: gameState.upgrades
     }));
   } catch (_) {}
 }
@@ -145,4 +147,8 @@ function loadGame() {
       if (!Array.isArray(gameState.serviceQueue)) gameState.serviceQueue = [];
     }
   } catch (_) {}
+  // FITUR UPGRADE: pastikan struktur upgrades lengkap & maxStock konsisten dgn level etalase.
+  const defUp = { etalaseLevel: 0, asistenLevel: 0, dayaTarikLevel: 0, kurirKilat: false };
+  gameState.upgrades = Object.assign(defUp, gameState.upgrades || {});
+  gameState.maxStock = 16 + (gameState.upgrades.etalaseLevel || 0) * 4;
 }

@@ -76,18 +76,19 @@ function updateRudi(delta) {
 // FITUR: kerjakan 1 job servis secara manual (dipanggil saat tekan tombol
 // "Meja Servis"). Tidak ada auto-jalan ke meja servis — streamer yang memutuskan
 // kapan memproses antrean. 5 antrean → tekan 5×. Return true jika ada job dikerjakan.
-function completeOneServiceJob() {
+function completeOneServiceJob(auto = false) {
   const job = gameState.serviceQueue.find((j) => j.progress < 1);
   if (!job) return false;
   job.progress = 1;
-  gameState.energy = Math.max(0, gameState.energy - 3);
+  if (!auto) gameState.energy = Math.max(0, gameState.energy - 3);
 
   // Pindahkan Rudi ke meja servis & mainkan animasi kerja singkat (workAnimTimer).
-  if (rudiGroup) {
+  // Mode auto (Asisten Servis) tak menggerakkan Rudi — dikerjakan "di belakang".
+  if (!auto && rudiGroup) {
     rudiGroup.position.set(POSITIONS.serviceDesk.x, 0, POSITIONS.serviceDesk.z + 0.6);
     rudiGroup.rotation.y = Math.PI; // hadap meja servis
   }
-  workAnimTimer = 0.7;
+  if (!auto) workAnimTimer = 0.7;
   setServicePhoneVisible(true);
 
   const popPos = new THREE.Vector3(2.05, 2.2, -2.1);
@@ -305,6 +306,101 @@ function checkoutShop() {
   spawnCourier();
   showToast(`🛵 Pesanan dibayar ${formatShortRp(total)}. Kurir berangkat!`);
   addLiveFeedMessage('Rudi', `🛒 Pesanan kulakan dibayar ${formatRupiah(total)} via aplikasi. Kurir berangkat!`, 'chat');
+}
+
+// ===== UPGRADE / EKSPANSI KIOS =====
+// 4 upgrade permanen (tersimpan): Perluas Etalase (maxStock+4/level), Asisten
+// Servis (auto-selesai 1 job tiap interval), Daya Tarik (+stopProb & +VIP),
+// Kurir Kilat (delivery 1.5× cepat). Efek dibaca di visitors.js & main.js.
+const UPGRADE_DEFS = {
+  etalaseLevel: {
+    name: 'Perluas Etalase', icon: '📦', max: 4,
+    costs: [500000, 1000000, 2000000, 3500000],
+    desc: (lv) => `+4 slot etalase (max ${16 + (lv + 1) * 4} unit).`
+  },
+  asistenLevel: {
+    name: 'Asisten Servis', icon: '🤖', max: 3,
+    costs: [1500000, 3000000, 6000000],
+    desc: (lv) => `Auto-selesai 1 job servis tiap ${[15, 10, 6][lv]} dtk (tanpa Rudi).`
+  },
+  dayaTarikLevel: {
+    name: 'Daya Tarik Kios', icon: '📣', max: 3,
+    costs: [800000, 1800000, 3500000],
+    desc: () => `+8% pelanggan berhenti beli & +3% pelanggan VIP per level.`
+  },
+  kurirKilat: {
+    name: 'Kurir Kilat', icon: '🛵', max: 1,
+    costs: [600000],
+    desc: () => `Kurir kulakan 1.5× lebih cepat sampai etalase.`
+  }
+};
+
+function upgradeLevel(key) {
+  const u = gameState.upgrades || {};
+  if (key === 'kurirKilat') return u.kurirKilat ? 1 : 0;
+  return u[key] || 0;
+}
+
+function openUpgradeModal() {
+  renderUpgradeModal();
+  document.getElementById('upgrade-modal').classList.remove('hidden');
+  playTone(620, 0.12, 'triangle', 0.05);
+}
+
+function renderUpgradeModal() {
+  document.getElementById('upgrade-balance').textContent = formatRupiah(gameState.balance);
+  const list = document.getElementById('upgrade-list');
+  const cards = Object.keys(UPGRADE_DEFS).map((key) => {
+    const def = UPGRADE_DEFS[key];
+    const lv = upgradeLevel(key);
+    const maxed = lv >= def.max;
+    const cost = maxed ? 0 : def.costs[lv];
+    const afford = gameState.balance >= cost;
+    const btnDis = maxed || !afford;
+    const btnCls = maxed ? 'bg-emerald-700 text-emerald-200' : (afford ? 'bg-sky-500 hover:bg-sky-400 text-white' : 'bg-slate-700 text-slate-400');
+    const btnTxt = maxed ? '✅ Maks' : `Beli ${formatShortRp(cost)}`;
+    const lvlTxt = key === 'kurirKilat' ? (lv ? 'Aktif' : 'Belum') : `Lv ${lv}/${def.max}`;
+    return `<div class="bg-slate-800/70 rounded-xl p-2.5 flex items-center gap-2.5">
+      <div class="w-10 h-10 rounded-lg flex items-center justify-center text-lg shrink-0 bg-slate-700">${def.icon}</div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center justify-between">
+          <span class="text-[12px] font-bold text-white truncate">${def.name}</span>
+          <span class="text-[10px] font-bold text-sky-300 shrink-0 ml-1">${lvlTxt}</span>
+        </div>
+        <div class="text-[10px] text-slate-400 leading-snug mt-0.5">${def.desc(lv)}</div>
+      </div>
+      <button class="upgrade-buy-btn shrink-0 ${btnCls} text-[11px] font-extrabold px-3 py-2 rounded-lg transition ${btnDis ? 'cursor-not-allowed' : 'active:scale-95'}" data-key="${key}" ${btnDis ? 'disabled' : ''}>${btnTxt}</button>
+    </div>`;
+  });
+  list.innerHTML = cards.join('');
+  list.querySelectorAll('.upgrade-buy-btn').forEach((btn) => {
+    btn.addEventListener('click', () => buyUpgrade(btn.dataset.key));
+  });
+}
+
+function buyUpgrade(key) {
+  const def = UPGRADE_DEFS[key];
+  if (!def) return;
+  const lv = upgradeLevel(key);
+  if (lv >= def.max) { showToast('✅ Upgrade sudah maksimal!'); return; }
+  const cost = def.costs[lv];
+  if (gameState.balance < cost) { showToast(`❌ Kas kurang! Butuh ${formatRupiah(cost)}.`); return; }
+  gameState.balance -= cost;
+  gameState.totalExpense += cost;
+  const u = gameState.upgrades || (gameState.upgrades = { etalaseLevel: 0, asistenLevel: 0, dayaTarikLevel: 0, kurirKilat: false });
+  if (key === 'kurirKilat') {
+    u.kurirKilat = true;
+  } else {
+    u[key] = lv + 1;
+    if (key === 'etalaseLevel') gameState.maxStock = 16 + u.etalaseLevel * 4;
+  }
+  playTone(760, 0.18, 'triangle', 0.07);
+  const newLv = upgradeLevel(key);
+  showToast(`⬆️ ${def.name} ${key === 'kurirKilat' ? 'aktif!' : 'naik ke Lv ' + newLv + '!'} (-${formatShortRp(cost)})`);
+  addLiveFeedMessage('Rudi', `⬆️ Upgrade: ${def.name} ${key === 'kurirKilat' ? 'aktif' : 'Lv ' + newLv} (-${formatShortRp(cost)})`, 'chat');
+  saveGame();
+  syncHUD();
+  renderUpgradeModal();
 }
 
 function boostEnergy(amt = 30, msg = '☕ Mental Rudi pulih!') {

@@ -31,7 +31,9 @@ class Visitor {
       else this.purpose = 'NEIGHBOR';
     }
 
-    const stopProb = (this.isVip || this.forcePurpose) ? 1.0 : (gameState.promoTimer > 0 ? 0.65 : 0.42);
+    const dtLv = (gameState.upgrades && gameState.upgrades.dayaTarikLevel) || 0;
+    const baseStop = gameState.promoTimer > 0 ? 0.65 : 0.42;
+    const stopProb = (this.isVip || this.forcePurpose) ? 1.0 : Math.min(0.92, baseStop + dtLv * 0.08);
     this.willStop = Math.random() < stopProb;
 
     const startX = initial ? (Math.random() - 0.5) * 32 : (this.dir === 1 ? -19 - Math.random() * 5 : 19 + Math.random() * 5);
@@ -162,9 +164,12 @@ class Visitor {
 
 function spawnVisitors(n) {
   // OPTIMASI TABLET: hormati MAX_VISITORS — jangan spawn melebihi cap.
+  // FITUR UPGRADE: Daya Tarik memberi peluang visitor VIP otomatis (+3%/level).
+  const dtLv = (gameState.upgrades && gameState.upgrades.dayaTarikLevel) || 0;
+  const vipChance = dtLv * 0.03;
   for (let i = 0; i < n; i++) {
     if (visitors.length >= MAX_VISITORS) break;
-    visitors.push(new Visitor(visitors.length, false));
+    visitors.push(new Visitor(visitors.length, Math.random() < vipChance));
   }
 }
 
@@ -232,7 +237,7 @@ function spawnCourier() {
   c.mesh.position.set(-8.5, 0, 1.1);
   c.targetPos.set(20, 0, 1.1); // arahkan jalan ke +x (lewati stopZone etalase)
   c.willStop = true;
-  c.speed = 1.7;
+  c.speed = 1.7 * ((gameState.upgrades && gameState.upgrades.kurirKilat) ? 1.5 : 1);
   attachDeliveryBox(c.mesh);
   visitors.push(c);
   playTone(540, 0.16, 'triangle', 0.06);

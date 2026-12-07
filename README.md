@@ -74,6 +74,19 @@ Tujuan: kurangi panas & baterai saat live 2–3 jam di tablet.
   (X/16), Sparepart Servis, HP Bekas, plus badge **"Hampir Habis"** (amber) / **"Habis"**
   (rose) untuk stok menipis, dan status **"🛵 Kurir dalam perjalanan"** saat ada
   pesanan dalam transit. Bisa jadi reminder kapan harus kulakan lagi.
+- **Layout TikTok LIVE 9:16 dengan area game 16:9.** Tombol "9:16/Penuh" di HUD.
+  Mode 9:16: area game 3D jadi 16:9 landscape di tengah, **latar hitam** di atas/bawah
+  untuk menu (HUD & footer) — boundary game vs menu jelas terlihat untuk streaming.
+  Renderer 3D auto-resize via ResizeObserver (sebelumnya cuma di-size sekali, jadi
+  toggle 9:16/rotate layar bikin distorsi).
+- **Popup nota di atas menu.** Popup "+Rp … Laku HP" dll. (floating-layer) sebelumnya
+  z-20 (terjebak di bawah HUD/footer z-30). Sekarang z-40 — muncul di atas menu &
+  panel, di bawah modal. Jadi penonton LIVE baca hasil jualan dengan jelas.
+- **Upgrade / Ekspansi Kios.** Tombol "⬆️ Upgrade" di drawer → modal 4 upgrade
+  permanen (tersimpan): **Perluas Etalase** (+4 slot/max, maxStock 16→32), **Asisten
+  Servis** (auto-selesai 1 job servis tiap 15/10/6 dtk tanpa Rudi), **Daya Tarik Kios**
+  (+8% pelanggan berhenti beli & +3% VIP per level), **Kurir Kilat** (kurir 1.5× cepat).
+  Beli pakai saldo kas; efek langsung aktif & bertahan saat reload.
 
 ## Rebuild Tailwind (jika mengubah class di HTML/JS)
 Tidak bisa di tablet — gunakan laptop/PC dengan Node.js:
